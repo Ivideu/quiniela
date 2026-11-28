@@ -304,8 +304,11 @@ async function admin(data) {
       return json({ resultado: "ok" });
     }
     case "abrirQuiniela": {
-      const cierre = proximoCierre(Date.now());
-      d.config = { ...(d.config || {}), abierta: true, cierre };
+      // Si el admin fijó una fecha manual que sigue en el futuro, se respeta; si no, viernes 20:00
+      const cfg = d.config || {};
+      const manual = cfg.cierreManual === true && Number(cfg.cierre) > Date.now();
+      const cierre = manual ? Number(cfg.cierre) : proximoCierre(Date.now());
+      d.config = { ...cfg, abierta: true, cierre, cierreManual: manual };
       await guardar(d);
       return json({ resultado: "ok", abierta: true, cierre });
     }
@@ -313,6 +316,20 @@ async function admin(data) {
       d.config = { ...(d.config || {}), abierta: false };
       await guardar(d);
       return json({ resultado: "ok", abierta: false });
+    }
+    case "guardarCierre": {
+      // Fecha y hora exactas del cronómetro (milisegundos UTC). null = volver al viernes 20:00 automático.
+      const cfg = d.config || {};
+      if (data.cierre === null || data.cierre === undefined || data.cierre === "") {
+        d.config = { ...cfg, cierreManual: false, cierre: cfg.abierta === false ? null : proximoCierre(Date.now()) };
+      } else {
+        const ms = Math.round(Number(data.cierre));
+        if (!isFinite(ms) || ms <= Date.now()) return json({ resultado: "error", error: "La fecha tiene que ser futura" });
+        if (ms > Date.now() + 400 * 86400000) return json({ resultado: "error", error: "Fecha demasiado lejana" });
+        d.config = { ...cfg, cierre: ms, cierreManual: true };
+      }
+      await guardar(d);
+      return json({ resultado: "ok", abierta: !cerrada(d), cierre: Number(d.config.cierre) || null });
     }
     case "guardarVozConfig": {
       d.config = { ...(d.config || {}), vozVisible: data.vozVisible === true };

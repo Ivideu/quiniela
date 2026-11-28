@@ -3,6 +3,7 @@
    Se activa con 5 clicks seguidos sobre el título (h1). Pide contraseña
    (validada en el servidor, Netlify) y permite:
      · abrir / cerrar la quiniela a mano
+     · fijar la fecha y hora exactas del cronómetro de la portada
      · rotar al azar el usuario especial ⭐
      · poner los resultados de la jornada a mano
      · importar la jornada desde Excel
@@ -24,7 +25,7 @@
     "#qa-box h2{margin:0 0 14px;text-align:center;color:#003366;border:0;padding:0;text-transform:none;font-size:1.4em}",
     "#qa-box h3{margin:22px 0 10px;color:#003366;border-bottom:2px solid #b3d7ff;padding-bottom:6px;font-size:1.05em}",
     "#qa-box h3:first-child{margin-top:0}",
-    "#qa-box input[type=password],#qa-box input[type=text],#qa-box select{width:100%;padding:10px;margin:0;border:2px solid #b3d7ff;border-radius:8px;font-size:16px;background:#f8fbff}",
+    "#qa-box input[type=password],#qa-box input[type=text],#qa-box input[type=datetime-local],#qa-box select{width:100%;padding:10px;margin:0;border:2px solid #b3d7ff;border-radius:8px;font-size:16px;background:#f8fbff}",
     "#qa-box button{display:block;width:100%;padding:12px;margin:12px 0 0;border:0;border-radius:8px;background:#0056b3;color:#fff;font-size:16px;font-weight:bold;cursor:pointer;transform:none;box-shadow:none}",
     "#qa-box button:hover{background:#003d80;transform:none;box-shadow:none}",
     "#qa-box button:disabled{opacity:.6;cursor:wait}",
@@ -113,6 +114,12 @@
           '<button type="button" class="qa-verde" id="qa-abrir">🔓 Abrir quiniela</button>' +
           '<button type="button" class="qa-rojo" id="qa-cerrar-q">🔒 Cerrar quiniela</button>' +
           '<div class="qa-msg" id="qa-cierre-msg"></div>' +
+          '<h3>⏱️ Cronómetro (fecha y hora de cierre)</h3>' +
+          '<p class="qa-hint">Elige el día y la hora hasta la que cuenta atrás la portada. Si lo dejas sin fecha manual, se usa el viernes a las 20:00.</p>' +
+          '<input type="datetime-local" id="qa-cierre-fecha" />' +
+          '<button type="button" class="qa-gold" id="qa-cierre-guardar">💾 Guardar fecha del cronómetro</button>' +
+          '<button type="button" class="qa-sec" id="qa-cierre-auto">↩️ Volver al viernes 20:00 automático</button>' +
+          '<div class="qa-msg" id="qa-crono-msg"></div>' +
           '<h3>🔊 Icono de voz en la web</h3>' +
           '<label class="qa-chk"><input type="checkbox" id="qa-voz-vis" /> Mostrar el icono flotante del altavoz en la página de pronósticos</label>' +
           '<button type="button" class="qa-sec" id="qa-voz-go">Guardar preferencia de voz</button>' +
@@ -282,7 +289,7 @@
     $("qa-panel").style.display = "block";
     $("qa-contenido").style.display = "none";
     setMsg("qa-carga-msg", "Cargando datos...");
-    setMsg("qa-rotar-msg", ""); setMsg("qa-res-msg", ""); setMsg("qa-cierre-msg", ""); setMsg("qa-voz-msg", ""); setMsg("qa-ej-msg", "");
+    setMsg("qa-rotar-msg", ""); setMsg("qa-res-msg", ""); setMsg("qa-cierre-msg", ""); setMsg("qa-crono-msg", ""); setMsg("qa-voz-msg", ""); setMsg("qa-ej-msg", "");
     try {
       DATA = await leerDatos();
       setMsg("qa-carga-msg", "");
@@ -322,15 +329,23 @@
   };
 
   /* ---------- Abrir / cerrar la quiniela (manual) ---------- */
+  function aInputLocal(ms) {
+    var d = new Date(ms), p = function (n) { return String(n).padStart(2, "0"); };
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  function pintarCrono() {
+    $("qa-cierre-fecha").value = (DATA && DATA.cierre) ? aInputLocal(DATA.cierre) : "";
+  }
   function pintarEstado() {
     var ab = !DATA || DATA.abierta !== false;
     var el = $("qa-estado");
     var t = ab ? "🟢 Quiniela ABIERTA" : "🔒 Quiniela CERRADA";
     if (ab && DATA && DATA.cierre) {
-      t += " · cuenta atrás hasta el " + new Date(DATA.cierre).toLocaleString("es-ES", { weekday: "long", hour: "2-digit", minute: "2-digit" });
+      t += " · cuenta atrás hasta el " + new Date(DATA.cierre).toLocaleString("es-ES", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
     }
     el.textContent = t;
     el.className = "qa-estado " + (ab ? "abierta" : "cerrada");
+    pintarCrono();
   }
   async function cambiarEstado(accion, pregunta, okMsg) {
     if (!confirm(pregunta)) return;
@@ -353,10 +368,37 @@
     b1.disabled = false; b2.disabled = false;
   }
   $("qa-abrir").onclick = function () {
-    cambiarEstado("abrirQuiniela", "¿Abrir la quiniela? Los jugadores podrán enviar pronósticos y el cronómetro contará hasta el viernes a las 20:00.", "✅ Quiniela abierta");
+    cambiarEstado("abrirQuiniela", "¿Abrir la quiniela? Los jugadores podrán enviar pronósticos y el cronómetro contará hasta la fecha del cronómetro (por defecto, el viernes a las 20:00).", "✅ Quiniela abierta");
   };
   $("qa-cerrar-q").onclick = function () {
     cambiarEstado("cerrarQuiniela", "¿Cerrar la quiniela? Nadie podrá enviar pronósticos hasta que la abras de nuevo.", "✅ Quiniela cerrada");
+  };
+
+  /* ---------- Fecha y hora del cronómetro ---------- */
+  async function guardarCierre(ms, okMsg) {
+    var b1 = $("qa-cierre-guardar"), b2 = $("qa-cierre-auto");
+    b1.disabled = true; b2.disabled = true;
+    setMsg("qa-crono-msg", "Guardando...");
+    try {
+      var r = await post({ action: "guardarCierre", cierre: ms });
+      if (r.resultado === "ok") {
+        DATA.abierta = r.abierta;
+        DATA.cierre = r.abierta ? r.cierre : null;
+        pintarEstado();
+        setMsg("qa-crono-msg", r.abierta ? okMsg : "✅ Fecha guardada: se aplicará cuando abras la quiniela", "ok");
+      } else setMsg("qa-crono-msg", r.error || "Error", "err");
+    } catch (e) { setMsg("qa-crono-msg", "Error de conexión", "err"); }
+    b1.disabled = false; b2.disabled = false;
+  }
+  $("qa-cierre-guardar").onclick = function () {
+    var v = $("qa-cierre-fecha").value;
+    if (!v) { setMsg("qa-crono-msg", "Elige primero una fecha y hora", "err"); return; }
+    var ms = new Date(v).getTime();          // hora local del navegador
+    if (!isFinite(ms)) { setMsg("qa-crono-msg", "Fecha no válida", "err"); return; }
+    guardarCierre(ms, "✅ Cronómetro fijado");
+  };
+  $("qa-cierre-auto").onclick = function () {
+    if (confirm("¿Quitar la fecha manual y volver al viernes 20:00?")) guardarCierre(null, "✅ Vuelve al automático (viernes 20:00)");
   };
 
   /* ---------- Boleto: casillas 1 X 2 y pleno al 15 ---------- */
