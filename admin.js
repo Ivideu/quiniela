@@ -159,7 +159,7 @@
           '</div>' +
           '<div class="qa-msg" id="qa-ej-msg"></div>' +
           '<h3>📥 Importar jornada desde Excel</h3>' +
-          '<p class="qa-hint">Sube tu Excel (hoja «Partidos»; opcionalmente «Pronosticos» y «Global») o pega aquí las celdas A:J de Partidos copiadas de Excel.</p>' +
+          '<p class="qa-hint">Sube tu Excel (hoja «Partidos»; opcionalmente «Pronosticos» y «Global») o pega aquí las celdas A:K de Partidos copiadas de Excel. Pon una <b>X en la columna K</b> si la jornada es «Elige 8».</p>' +
           '<input type="file" id="qa-imp-file" accept=".xlsx,.xls,.csv" />' +
           '<textarea id="qa-imp-text" rows="4" placeholder="…o pega aquí las celdas copiadas de Excel (con o sin la fila de cabecera)"></textarea>' +
           '<label class="qa-chk"><input type="checkbox" id="qa-imp-vaciar" /> Nueva jornada: vaciar las apuestas de los jugadores (se mantienen los nombres)</label>' +
@@ -534,7 +534,7 @@
 
 
   /* ---------- Editar apuestas de un jugador ---------- */
-  var EJ = { orig: "", picks: [], plL: "", plV: "" };
+  var EJ = { orig: "", picks: [], e8: [], plL: "", plV: "" };
   var EJ_NUEVO = "__nuevo__";
 
   function filaJugador(nombre) {
@@ -566,7 +566,7 @@
   function contarEJ() {
     var n = 0;
     EJ.picks.forEach(function (v) { if (v) n++; });
-    $("qa-ej-contador").textContent = "Marcados: " + n + "/14";
+    $("qa-ej-contador").textContent = "Marcados: " + n + "/14" + (DATA && DATA.elige8 ? " · E8: " + EJ.e8.length + "/8" : "");
   }
   function pintarPlenoEJ() {
     Array.prototype.forEach.call(document.querySelectorAll("#qa-ej-pl-l .qa-cas"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === EJ.plL); });
@@ -579,6 +579,7 @@
     $("qa-ej-nombre").value = EJ.orig;
     EJ.picks = [];
     for (var i = 1; i <= 14; i++) EJ.picks.push(fila ? limpiaRes(fila[i]) : "");
+    EJ.e8 = fila ? String(fila[16] == null ? "" : fila[16]).split(/[\s,;]+/).map(Number).filter(function (n) { return n >= 1 && n <= 14; }) : [];
     var pl = (fila ? limpiaPleno(fila[15]) : "").split("-");
     EJ.plL = pl[0] || ""; EJ.plV = pl[1] || "";
 
@@ -601,11 +602,22 @@
           c.onclick = function () {
             var yaOn = EJ.picks[k - 1] === v;
             EJ.picks[k - 1] = yaOn ? "" : v;
-            Array.prototype.forEach.call(grp.querySelectorAll(".qa-cas"), function (x) { x.classList.toggle("on", x.getAttribute("data-v") === EJ.picks[k - 1]); });
+            Array.prototype.forEach.call(grp.querySelectorAll(".qa-cas:not(.qa-e8)"), function (x) { x.classList.toggle("on", x.getAttribute("data-v") === EJ.picks[k - 1]); });
             contarEJ();
           };
           grp.appendChild(c);
         });
+        if (DATA && DATA.elige8) {
+          var e = nuevaCasilla("E8", EJ.e8.indexOf(k) >= 0);
+          e.className += " qa-e8"; e.title = "Elige 8"; e.style.fontSize = "13px";
+          e.onclick = function () {
+            var ix = EJ.e8.indexOf(k);
+            if (ix >= 0) EJ.e8.splice(ix, 1); else EJ.e8.push(k);
+            e.classList.toggle("on", ix < 0);
+            contarEJ();
+          };
+          grp.appendChild(e);
+        }
         f.appendChild(num); f.appendChild(eq); f.appendChild(grp);
         lista.appendChild(f);
       })(k);
@@ -650,6 +662,7 @@
   $("qa-ej-cancelar").onclick = function () { cerrarEditorJugador(); setMsg("qa-ej-msg", ""); };
   $("qa-ej-borrar-marcas").onclick = function () {
     EJ.picks = EJ.picks.map(function () { return ""; });
+    EJ.e8 = [];
     EJ.plL = ""; EJ.plV = "";
     Array.prototype.forEach.call(document.querySelectorAll("#qa-ej-lista .qa-cas.on"), function (b) { b.classList.remove("on"); });
     pintarPlenoEJ(); contarEJ();
@@ -671,7 +684,7 @@
     btn.disabled = true;
     setMsg("qa-ej-msg", "Guardando...");
     try {
-      var r = await post({ action: "guardarJugador", original: EJ.orig, nombre: nombre, picks: EJ.picks, p15: p15 });
+      var r = await post({ action: "guardarJugador", original: EJ.orig, nombre: nombre, picks: EJ.picks, p15: p15, e8: (DATA && DATA.elige8) ? EJ.e8 : undefined });
       if (r.resultado === "ok") {
         EJ.orig = nombre;
         await refrescarTrasEditar(nombre);
@@ -725,7 +738,7 @@
     filas.forEach(function (r) {
       var n = Number(String(r[0]).trim());
       if (!isFinite(n) || n % 1 !== 0 || n < 1 || n > 15 || String(r[0]).trim() === "") return;
-      var f = r.slice(0, 10); while (f.length < 10) f.push("");
+      var f = r.slice(0, 11); while (f.length < 11) f.push("");
       out[n] = f;
     });
     var res = [];
@@ -737,7 +750,7 @@
   }
   function filasPronosticos(filas) {
     return filas.filter(function (r) { var n = String(r[0] == null ? "" : r[0]).trim(); return n && !esCabecera(n); })
-      .map(function (r) { var f = r.slice(0, 16); while (f.length < 16) f.push(""); return f; });
+      .map(function (r) { var f = r.slice(0, 17); while (f.length < 17) f.push(""); return f; });
   }
   function filasGlobal(filas) {
     return filas.filter(function (r) { var n = String(r[0] == null ? "" : r[0]).trim(); return n && !esCabecera(n); })
@@ -774,17 +787,18 @@
     cont.innerHTML = "";
     var t = document.createElement("table");
     var tr = document.createElement("tr");
-    ["ID", "Local", "Visitante", "Res.", "Hora", "1", "X", "2", "Análisis / Pronóstico"].forEach(function (h) { tr.appendChild(celda("th", h)); });
+    ["ID", "Local", "Visitante", "Res.", "Hora", "1", "X", "2", "Análisis / Pronóstico", "E8"].forEach(function (h) { tr.appendChild(celda("th", h)); });
     t.appendChild(tr);
     imp.partidos.forEach(function (r) {
       var row = document.createElement("tr");
-      [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[9] || r[8]].forEach(function (v) { row.appendChild(celda("td", v == null ? "" : String(v))); });
+      [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[9] || r[8], r[10]].forEach(function (v) { row.appendChild(celda("td", v == null ? "" : String(v))); });
       t.appendChild(row);
     });
     cont.appendChild(t);
   }
   function resumenImp(imp) {
     var t = "15 partidos";
+    if (imp.partidos.some(function (r) { return String(r[10] == null ? "" : r[10]).trim().toUpperCase() === "X"; })) t += " (jornada Elige 8)";
     if (imp.pronosticos) t += " · " + imp.pronosticos.length + " jugadores con sus apuestas";
     if (imp.global) t += " · clasificación global (" + imp.global.length + ")";
     return t;

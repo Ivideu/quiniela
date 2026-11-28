@@ -5,8 +5,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 export const config = { path: "/api" };
 
-const HEAD_PARTIDOS = ["ID", "Local", "Visitante", "Resultado", "Hora", "Victoria Local", "Empate", "Victoria Visit.", "I (Prob. 1X2 / Pronóstico)", "PRONOSTICO"];
-const HEAD_PRON = ["Nombre", ...Array.from({ length: 15 }, (_, i) => "P" + (i + 1))];
+const HEAD_PARTIDOS = ["ID", "Local", "Visitante", "Resultado", "Hora", "Victoria Local", "Empate", "Victoria Visit.", "I (Prob. 1X2 / Pronóstico)", "PRONOSTICO", "ELIGE 8"];
+const HEAD_PRON = ["Nombre", ...Array.from({ length: 15 }, (_, i) => "P" + (i + 1)), "E8"];
 const HEAD_GLOBAL = ["Nombre", "Aciertos"];
 const NOMBRES_PREMIO = ["Pleno al 15", "1ª (14 Aciertos)", "2ª (13 Aciertos)", "3ª (12 Aciertos)", "4ª (11 Aciertos)", "5ª (10 Aciertos)"];
 
@@ -36,6 +36,16 @@ const str = v => (v === null || v === undefined) ? "" : String(v).trim();
 const norm = v => str(v).toUpperCase();
 const norm15 = v => norm(v).replace(/\s/g, "");
 const esPleno = v => /^[0-2M]-[0-2M]$/.test(v);
+
+/* ---------- Elige 8 ----------
+   La jornada es «Elige 8» si hay una X en la columna K (índice 10) de la hoja Partidos.
+   El jugador con la ⭐ debe marcar exactamente 8 de los 14 partidos; se guarda en la columna 17 de su fila ("1,4,5,..."). */
+const E8_TOTAL = 8;
+const elige8Activo = d => d.partidos.slice(1, 16).some(p => norm(p && p[10]) === "X");
+function listaE8(v) {
+  const arr = Array.isArray(v) ? v : String(v == null ? "" : v).split(/[\s,;]+/);
+  return [...new Set(arr.map(x => Math.floor(Number(x))).filter(n => n >= 1 && n <= 14))].sort((a, b) => a - b);
+}
 
 function prob(v) {
   if (typeof v === "string") v = v.replace("%", "").replace(",", ".").trim();
@@ -151,6 +161,7 @@ function respuestaGET(d) {
     usuarioEspecial: usuarioEspecial(d),
     datosPartido15: { local: p15[1] || "", visitante: p15[2] || "" },
     abierta: !cerrada(d),
+    elige8: elige8Activo(d),
     cierre: (!cerrada(d) && Number(cfg.cierre)) || null,
     vozVisible: cfg.vozVisible !== false,
     ahora: Date.now()
@@ -164,7 +175,7 @@ function normPartidos(rows) {
     r = Array.isArray(r) ? r : [];
     let res = i < 14 ? norm(r[3]) : norm15(r[3]);
     res = i < 14 ? ((res === "1" || res === "X" || res === "2") ? res : "-") : (esPleno(res) ? res : "");
-    return [i + 1, str(r[1]), str(r[2]), res, str(r[4]), prob(r[5]), prob(r[6]), prob(r[7]), str(r[8]), str(r[9])];
+    return [i + 1, str(r[1]), str(r[2]), res, str(r[4]), prob(r[5]), prob(r[6]), prob(r[7]), str(r[8]), str(r[9]), norm(r[10]) === "X" ? "X" : ""];
   })];
 }
 function normPronosticos(rows) {
@@ -178,6 +189,7 @@ function normPronosticos(rows) {
     for (let i = 1; i <= 14; i++) { const v = norm(r[i]); fila.push(v === "1" || v === "X" || v === "2" ? v : ""); }
     const p = norm15(r[15]);
     fila.push(esPleno(p) ? p : "");
+    fila.push(listaE8(r[16]).join(","));
     out.push(fila);
   });
   return [HEAD_PRON, ...out];
@@ -262,6 +274,8 @@ async function admin(data) {
       const idxOrig = orig ? d.pronosticos.findIndex((f, i) => i > 0 && mismo(f, orig)) : -1;
       const idxDup = d.pronosticos.findIndex((f, i) => i > 0 && i !== idxOrig && mismo(f, nombre));
       if (idxDup > 0) return json({ resultado: "error", error: "Ya existe un jugador con ese nombre" });
+      // E8: si el panel lo envía se usa tal cual (el admin puede corregirlo); si no, se conserva el que ya tenía
+      fila.push(data.e8 !== undefined ? listaE8(data.e8).join(",") : (idxOrig > 0 ? str(d.pronosticos[idxOrig][16]) : ""));
       if (idxOrig > 0) {
         d.pronosticos[idxOrig] = fila;
         if (orig.toLowerCase() !== nombre.toLowerCase() || orig !== nombre) {
@@ -332,6 +346,15 @@ async function guardarPronostico(data) {
   const p15 = norm15(data.p15);
   if (!(p15 === "" || esPleno(p15))) return json({ resultado: "error", detalle: "Pleno al 15 no válido" });
   fila.push(p15);
+
+  // Elige 8: solo lo rellena el jugador con la ⭐ y es obligatorio marcar exactamente 8
+  let e8 = "";
+  if (elige8Activo(d) && nombre.toLowerCase() === usuarioEspecial(d).toLowerCase()) {
+    const lista = listaE8(data.e8);
+    if (lista.length !== E8_TOTAL) return json({ resultado: "e8", detalle: "Tienes que elegir exactamente " + E8_TOTAL + " partidos (E8). Has marcado " + lista.length, marcados: lista.length });
+    e8 = lista.join(",");
+  }
+  fila.push(e8);
 
   const idx = d.pronosticos.findIndex((f, i) => i > 0 && str(f[0]).toLowerCase() === nombre.toLowerCase());
   if (idx > 0) { fila[0] = d.pronosticos[idx][0]; d.pronosticos[idx] = fila; } else d.pronosticos.push(fila);

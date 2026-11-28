@@ -214,6 +214,44 @@
     .pick input:focus-visible + span { outline: 3px solid rgba(0,119,204,.45); outline-offset: 2px; }
     .pick input:disabled { cursor: not-allowed; }
 
+    /* ---------- Elige 8 (solo el usuario con ⭐) ---------- */
+    .pick-e8 { display: none; position: relative; margin: 0; }
+    .pick-e8 input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+    .pick-e8 span {
+      display: grid; place-items: center; height: 54px; padding: 0 2px;
+      border: 2px dashed #8e5bd6; border-radius: 12px;
+      background: var(--card2); color: #8e5bd6;
+      font-size: 16px; font-weight: 800; letter-spacing: .3px;
+      transition: transform .18s, background .2s, color .2s, box-shadow .2s;
+    }
+    .pick-e8:hover span { transform: translateY(-2px); }
+    .pick-e8 input:checked + span { background: #8e5bd6; border-style: solid; color: #fff; transform: scale(1.05); box-shadow: 0 8px 18px rgba(142,91,214,.4); }
+    .pick-e8 input:focus-visible + span { outline: 3px solid rgba(142,91,214,.5); outline-offset: 2px; }
+    #partidos.e8-on .picks { grid-template-columns: repeat(3, 1fr) 64px; }
+    #partidos.e8-on .pick-e8 { display: block; }
+    .match-card.e8-sel .match-header { background: linear-gradient(135deg, #4b2a8a, #8e5bd6); }
+
+    .e8-panel {
+      display: none; margin: 0 0 18px; padding: 14px 16px;
+      border: 2px solid #8e5bd6; border-radius: 16px;
+      background: linear-gradient(135deg, rgba(142,91,214,.12), rgba(142,91,214,.04));
+      color: var(--text); box-shadow: var(--shadow); animation: pop .5s cubic-bezier(.3,1.5,.5,1);
+    }
+    .e8-panel.show { display: block; }
+    .e8-panel b { color: #8e5bd6; }
+    .e8-panel p { margin: 4px 0 0; font-size: 14px; }
+    .e8-chip {
+      display: none; margin-left: 8px; padding: 2px 9px; border-radius: 999px;
+      background: #8e5bd6; color: #fff; font-size: 12px; font-variant-numeric: tabular-nums;
+      transition: background .25s, transform .25s;
+    }
+    .e8-chip.show { display: inline-block; }
+    .e8-chip.ok { background: var(--ok); }
+    .e8-chip.mal { background: var(--bad); }
+    .e8-chip.pulso { animation: shake .45s; }
+    .overlay .box.e8 h2 { color: #8e5bd6; }
+    .overlay .box .e8-cuenta { margin: -6px 0 18px; font-weight: 800; color: var(--bad); }
+
     /* ---------- Pleno al 15 ---------- */
     #extra-match {
       display: none; margin-top: 18px; padding: 18px;
@@ -311,7 +349,7 @@
     </div>
 
     <div class="progress" id="progress" aria-live="polite">
-      <div class="top"><span id="progTxt">Elige tu nombre</span><span id="progPct">0%</span></div>
+      <div class="top"><span><span id="progTxt">Elige tu nombre</span><span class="e8-chip" id="e8Chip" title="Partidos Elige 8 marcados">E8 0/8</span></span><span id="progPct">0%</span></div>
       <div class="track"><div class="fill" id="progFill"></div></div>
     </div>
 
@@ -321,6 +359,11 @@
         <select id="nombre" name="nombre" required>
           <option value="">Cargando nombres...</option>
         </select>
+      </div>
+
+      <div class="e8-panel" id="e8Panel" role="note">
+        <b>⭐ ELIGE 8</b>
+        <p>Esta jornada tienes que marcar <b>obligatoriamente 8 partidos</b> con la casilla <b>E8</b>: los que sepas con seguridad que vas a acertar.</p>
       </div>
 
       <div id="partidos">
@@ -342,6 +385,7 @@
     const API_URL = "/api";
     let USUARIO_ESPECIAL = "";
     let DATOS = null;
+    const E8_TOTAL = 8;
 
     // Estado de la jornada (lo decide el servidor)
     let CIERRE = null, DESFASE = 0, CERRADA = false;
@@ -442,8 +486,67 @@
       actualizarProgreso();
     }
 
+    /* ---------- Elige 8 ---------- */
+    // ¿Hay que pedir el E8? Jornada con X en la columna K y jugador seleccionado = usuario con ⭐
+    function e8Requerido() {
+      return !!(DATOS && DATOS.elige8 && $("nombre").value && $("nombre").value === USUARIO_ESPECIAL);
+    }
+    function e8Marcados() {
+      return Array.prototype.map.call(document.querySelectorAll(".e8-box:checked"), c => Number(c.value));
+    }
+    function actualizarE8() {
+      const on = e8Requerido();
+      $("partidos").classList.toggle("e8-on", on);
+      $("e8Panel").classList.toggle("show", on);
+      const chip = $("e8Chip");
+      chip.classList.toggle("show", on);
+      document.querySelectorAll(".e8-box").forEach(c => {
+        c.closest(".match-card").classList.toggle("e8-sel", on && c.checked);
+        if (!on) c.checked = false;   // si cambia de jugador, no se arrastran marcas
+      });
+      const n = on ? e8Marcados().length : 0;
+      chip.textContent = "E8 " + n + "/" + E8_TOTAL;
+      chip.classList.toggle("ok", on && n === E8_TOTAL);
+      chip.classList.toggle("mal", on && n > E8_TOTAL);
+    }
+    function sacudirE8() {
+      const chip = $("e8Chip");
+      chip.classList.remove("pulso"); void chip.offsetWidth; chip.classList.add("pulso");
+    }
+
+    // Cartel de aviso: hay que marcar exactamente 8
+    function avisoE8(n) {
+      if (document.querySelector(".overlay.e8-aviso")) return;
+      const dif = n < E8_TOTAL ? "Te faltan " + (E8_TOTAL - n) : "Te sobran " + (n - E8_TOTAL);
+      const ov = document.createElement("div");
+      ov.className = "overlay e8-aviso";
+      ov.innerHTML = `
+        <div class="box e8" role="alertdialog" aria-modal="true" aria-labelledby="e8Tit">
+          <div class="big">⚠️</div>
+          <h2 id="e8Tit">Elige 8 obligatorio</h2>
+          <p>Tienes que elegir <b>8 partidos obligatorios</b> que sepas con seguridad que vas a acertar.</p>
+          <p class="e8-cuenta">Llevas ${n} marcados: ${dif}.</p>
+          <button type="button" class="btn-send ready" id="okE8">Entendido</button>
+        </div>`;
+      document.body.appendChild(ov);
+      const cerrar = () => {
+        ov.remove();
+        document.removeEventListener("keydown", onKey);
+        const prim = document.querySelector(".match-card .e8-box");
+        const tarjeta = (document.querySelector(".e8-box:checked") || prim);
+        if (tarjeta) tarjeta.closest(".match-card").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        sacudirE8();
+      };
+      const onKey = e => { if (e.key === "Escape") cerrar(); };
+      document.addEventListener("keydown", onKey);
+      ov.addEventListener("mousedown", e => { if (e.target === ov) cerrar(); });
+      $("okE8").addEventListener("click", cerrar);
+      $("okE8").focus();
+    }
+
     /* ---------- Progreso ---------- */
     function actualizarProgreso() {
+      actualizarE8();
       const cards = document.querySelectorAll(".match-card");
       if (!cards.length) return;
       let total = cards.length;
@@ -451,6 +554,10 @@
       if ($("extra-match").style.display === "block") {
         total += 1;
         if ($("p15").value) hechos += 1;
+      }
+      if (e8Requerido()) {
+        total += 1;
+        if (e8Marcados().length === E8_TOTAL) hechos += 1;
       }
       const pct = Math.round(hechos / total * 100);
       const completo = hechos === total;
@@ -515,6 +622,7 @@
                 <label class="pick p1"><input type="radio" name="p${i + 1}" value="1" required><span>1</span></label>
                 <label class="pick px"><input type="radio" name="p${i + 1}" value="X" required><span>X</span></label>
                 <label class="pick p2"><input type="radio" name="p${i + 1}" value="2" required><span>2</span></label>
+                <label class="pick-e8" title="Elige 8: lo tengo seguro"><input type="checkbox" class="e8-box" value="${i + 1}" aria-label="Elige 8: partido ${i + 1}"><span>E8</span></label>
               </div>
             </div>
           `;
@@ -559,6 +667,7 @@
     // Al elegir 1/X/2: marca la tarjeta, actualiza el progreso y salta al siguiente partido
     $("partidos").addEventListener("change", function (e) {
       const r = e.target;
+      if (r.matches && r.matches('.e8-box')) { actualizarProgreso(); return; }
       if (!r.matches || !r.matches('input[type=radio]')) return;
       const card = r.closest(".match-card");
       const primera = !card.classList.contains("done");
@@ -625,18 +734,24 @@
     $("quinielaForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (CERRADA) { toast("🔒 La quiniela está cerrada."); return; }
+      if (e8Requerido() && e8Marcados().length !== E8_TOTAL) { avisoE8(e8Marcados().length); return; }
       const btn = $("btnEnviar");
       btn.disabled = true;
       btn.innerText = "Guardando...";
 
       const formData = new FormData(e.target);
       const payload = Object.fromEntries(formData.entries());
+      if (e8Requerido()) payload.e8 = e8Marcados();
 
       try {
         const res = await fetch(API_URL, { method: "POST", body: JSON.stringify(payload) });
         const r = await res.json();
         if (r.resultado === "ok") {
           mostrarExito();
+        } else if (r.resultado === "e8") {
+          btn.disabled = false;
+          btn.innerText = "🚀 Enviar Pronóstico";
+          avisoE8(Number(r.marcados) || 0);
         } else if (r.resultado === "cerrado") {
           toast("🔒 La quiniela ya está cerrada.");
           bloquear(true);
