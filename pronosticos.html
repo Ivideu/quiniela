@@ -77,14 +77,21 @@
     .pend { background: #e3f2fd; color: #36597f; border: 1px solid #b3d7ff; }
     .vacio { color: #b9c7d8; font-size: 18px; }
 
-    /* Elige 8: casilla junto a la apuesta; se ilumina en verde si acierta y en rojo si falla */
-    .apu { display: inline-flex; align-items: center; gap: 4px; }
-    .e8 { display: inline-flex; align-items: center; justify-content: center; min-width: 27px; height: 22px; padding: 0 4px; border-radius: 6px; border: 2px solid #8e5bd6; background: #f1e9fc; color: #6b3fb8; font-size: 10px; font-weight: 800; letter-spacing: .3px; font-style: normal; }
-    .e8.ok { background: #218838; border-color: #218838; color: #fff; box-shadow: 0 0 0 3px rgba(33,136,56,.30), 0 0 10px rgba(52,199,89,.65); }
-    .e8.fail { background: #c82333; border-color: #c82333; color: #fff; box-shadow: 0 0 0 3px rgba(200,35,51,.25); }
-    .e8res { font-size: 11px; color: #d9c7f7; font-weight: normal; white-space: nowrap; }
-    .e8res b { font-weight: 800; }
-    .e8res .g { color: #7be495; } .e8res .r { color: #ffb3ba; }
+    /* Elige 8: columna propia entre «Partido · Salió» y el jugador del pleno al 15 */
+    th.e8h { background: #4b2a8a; min-width: 74px; width: 74px; padding: 8px 4px; border-left: 0; border-right: 2px solid #b79be6; vertical-align: middle; }
+    th.e8h .e8t { display: inline-block; padding: 1px 9px; border-radius: 999px; background: #8e5bd6; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .5px; }
+    th.e8h .e8n { margin-top: 3px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: normal; color: #d9c7f7; }
+    th.e8h .pts { justify-content: center; }
+    th.e8h .pts b { color: #7be495; }
+    th.e8h .fal { color: #ff5c6c; font-weight: 700; font-size: 12px; }
+    td.e8col { min-width: 74px; width: 74px; background-clip: padding-box; border-left: 0; border-right: 2px solid #cdb6f2; }
+    tbody tr:nth-child(odd) td.e8col { background: #f6f0ff; }
+    tbody tr:nth-child(even) td.e8col { background: #ece2fb; }
+    td.e8col .signo.pend { background: #f1e9fc; color: #6b3fb8; border: 1px solid #cdb6f2; }
+    td.e8col .vacio { color: #cdb6f2; }
+    tfoot td.e8col { background: #4b2a8a !important; border-right: 2px solid #b79be6; }
+    tfoot td.e8col .tot { color: #7be495; }
+    th.e8h, td.e8col { position: relative; z-index: 1; }
 
     /* Fila del pleno al 15 */
     tbody tr.pleno td { border-top: 3px double #d4a800; }
@@ -132,7 +139,7 @@
       body { padding: 8px; } .container { padding: 14px; border-radius: 10px; }
       td.partido { min-width: 176px; max-width: 176px; padding: 6px 6px; } .hora { font-size: 9px; max-width: 42px; } .pt { gap: 5px; } .eq { font-size: 11px; } .eq .vs { display: none; }
       .num { width: 20px; height: 20px; font-size: 10px; border-width: 1.5px; }
-      .e8 { min-width: 24px; height: 20px; font-size: 9px; } .apu { gap: 3px; }
+      th.e8h, td.e8col { min-width: 62px; width: 62px; } th.e8h .e8n { max-width: 58px; }
       .signo { width: 30px; height: 30px; font-size: 15px; } .salio { min-width: 28px; height: 28px; font-size: 14px; padding: 0 4px; } .salio.pleno { font-size: 11px; padding: 0 5px; }
       thead th.partido { font-size: 10px; padding-left: 8px; } thead th.jug { min-width: 70px; } .pts b { font-size: 19px; }
     }
@@ -155,7 +162,7 @@
       <span><i class="signo ok">  </i> Acertado</span>
       <span><i class="signo fail">  </i> Fallado</span>
       <span><i class="signo pend">  </i> Sin resultado</span>
-      <span><i class="e8">E8</i> Elige 8 (verde si acierta, rojo si falla)</span>
+      <span><i class="signo" style="background:#8e5bd6;color:#fff;width:34px;font-size:12px;font-style:normal">E8</i> Elige 8: columna lila (verde si acierta, rojo si falla)</span>
     </div>
     <p class="consejo">Pulsa el nombre de un jugador para resaltar sus apuestas</p>
 
@@ -192,7 +199,7 @@
       return val.toString().trim();
     }
 
-    function celdaApuesta(apuesta, salio, esPlenoFila, esE8) {
+    function celdaApuesta(apuesta, salio, esPlenoFila) {
       const td = el("td", "col");
       const a = esPlenoFila ? normPleno(apuesta) : norm(apuesta);
       if (esPlenoFila) {
@@ -202,13 +209,19 @@
         return td;
       }
       const est = !salio ? "pend" : (a === salio ? "ok" : "fail");
-      if (!esE8) { td.appendChild(el("span", "signo " + est, a || "–")); return td; }
-      const apu = el("span", "apu");
-      apu.appendChild(el("span", "signo " + est, a || "–"));
-      const chip = el("i", "e8" + (salio ? " " + est : ""), "E8");
-      chip.title = !salio ? "Elige 8: todavía sin resultado" : (est === "ok" ? "Elige 8 acertado ✔" : "Elige 8 fallado ✘");
-      apu.appendChild(chip);
-      td.appendChild(apu);
+      td.appendChild(el("span", "signo " + est, a || "–"));
+      return td;
+    }
+
+    // Celda de la columna E8: solo en los partidos que ese jugador marcó como «seguros»
+    function celdaE8(j, i, salio) {
+      const td = el("td", "e8col");
+      if (i > 14 || !j.e8.has(i)) { td.appendChild(el("span", "vacio", "·")); return td; }
+      const a = norm(j.ap[i]);
+      const est = !salio ? "pend" : (a === salio ? "ok" : "fail");
+      const s = el("span", "signo " + est, a || "–");
+      s.title = !salio ? "Elige 8: todavía sin resultado" : (est === "ok" ? "Elige 8 acertado ✔" : "Elige 8 fallado ✘");
+      td.appendChild(s);
       return td;
     }
 
@@ -229,6 +242,22 @@
       td.appendChild(pt);
       return td;
     }
+
+    // En pantallas anchas la columna E8 se queda fija junto a «Partido · Salió»; en móvil se desplaza con la tabla
+    function fijarE8() {
+      const ancho = window.innerWidth > 640;
+      const wP = (document.querySelector("th.partido") || {}).offsetWidth || 0;
+      document.querySelectorAll("#tablaPronosticos tr").forEach(tr => {
+        let left = wP;
+        tr.querySelectorAll("th.e8h, td.e8col").forEach(c => {
+          c.style.position = ancho ? "sticky" : "";
+          c.style.left = ancho ? left + "px" : "";
+          c.style.zIndex = ancho ? (c.tagName === "TH" ? "3" : "2") : "";
+          left += c.offsetWidth;
+        });
+      });
+    }
+    window.addEventListener("resize", fijarE8);
 
     async function cargar() {
       const tbody = document.querySelector("#tablaPronosticos tbody");
@@ -295,6 +324,20 @@
         header.innerHTML = "";
         header.appendChild(el("th", "partido", "Partido · Salió"));
         const boleto = document.getElementById("boleto");
+        // Columna(s) Elige 8: normalmente solo la del jugador con la ⭐; va justo detrás de «Partido · Salió»
+        const e8js = jugadores.filter(j => j.e8.size);
+        e8js.forEach(j => {
+          const th = el("th", "e8h");
+          th.title = "Elige 8 de " + j.nombre;
+          th.appendChild(el("div", "e8t", "E8"));
+          th.appendChild(el("div", "e8n", j.nombre));
+          const pts = el("div", "pts");
+          pts.appendChild(el("b", "", String(j.e8ok)));
+          pts.appendChild(el("small", "", j.e8ok === 1 ? "acierto" : "aciertos"));
+          th.appendChild(pts);
+          th.appendChild(el("div", "fal", j.e8fail + (j.e8fail === 1 ? " fallo" : " fallos")));
+          header.appendChild(th);
+        });
         let seleccionado = -1;
         jugadores.forEach((j, idx) => {
           const th = el("th", "jug");
@@ -308,15 +351,6 @@
           pts.appendChild(el("small", "", j.ok === 1 ? "acierto" : "aciertos"));
           b.appendChild(pts);
           b.appendChild(el("div", "fal", j.fail + (j.fail === 1 ? " fallo" : " fallos")));
-          if (j.e8.size) {
-            const r8 = el("div", "e8res");
-            r8.appendChild(document.createTextNode("E8 "));
-            const g = el("b", "g", j.e8ok + "✔"); r8.appendChild(g);
-            r8.appendChild(document.createTextNode(" "));
-            r8.appendChild(el("b", "r", j.e8fail + "✘"));
-            r8.title = "Elige 8: " + j.e8ok + " acertados, " + j.e8fail + " fallados, " + (j.e8.size - j.e8ok - j.e8fail) + " pendientes";
-            b.appendChild(r8);
-          }
           b.addEventListener("click", () => {
             seleccionado = (seleccionado === idx) ? -1 : idx;
             boleto.classList.toggle("enfoque", seleccionado !== -1);
@@ -337,8 +371,9 @@
           const visitante = p ? equipo(p[2]) : "";
           const tr = el("tr", esPlenoFila ? "pleno" : "");
           tr.appendChild(celdaPartido(i, local, visitante, esPlenoFila ? salio15 : salio[i], esPlenoFila, p && p[4] != null ? String(p[4]).trim() : ""));
+          e8js.forEach(j => tr.appendChild(celdaE8(j, i, esPlenoFila ? "" : salio[i])));
           jugadores.forEach((j, idx) => {
-            const td = celdaApuesta(j.ap[i], esPlenoFila ? salio15 : salio[i], esPlenoFila, !esPlenoFila && j.e8.has(i));
+            const td = celdaApuesta(j.ap[i], esPlenoFila ? salio15 : salio[i], esPlenoFila);
             td.setAttribute("data-j", String(idx));
             tr.appendChild(td);
           });
@@ -349,6 +384,13 @@
         tfoot.innerHTML = "";
         const trf = el("tr");
         trf.appendChild(el("td", "partido", "Total aciertos"));
+        e8js.forEach(j => {
+          const td = el("td", "e8col");
+          const t = el("span", "tot", String(j.e8ok));
+          t.appendChild(el("small", "", " / " + j.e8.size));
+          td.appendChild(t);
+          trf.appendChild(td);
+        });
         jugadores.forEach((j, idx) => {
           const td = el("td", "col");
           const t = el("span", "tot", String(j.ok));
@@ -358,6 +400,7 @@
           trf.appendChild(td);
         });
         tfoot.appendChild(trf);
+        fijarE8();
       } catch (e) {
         console.error("Error al cargar la tabla:", e);
         document.getElementById("resumen").textContent = "";
