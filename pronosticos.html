@@ -77,6 +77,15 @@
     .pend { background: #e3f2fd; color: #36597f; border: 1px solid #b3d7ff; }
     .vacio { color: #b9c7d8; font-size: 18px; }
 
+    /* Elige 8: casilla junto a la apuesta; se ilumina en verde si acierta y en rojo si falla */
+    .apu { display: inline-flex; align-items: center; gap: 4px; }
+    .e8 { display: inline-flex; align-items: center; justify-content: center; min-width: 27px; height: 22px; padding: 0 4px; border-radius: 6px; border: 2px solid #8e5bd6; background: #f1e9fc; color: #6b3fb8; font-size: 10px; font-weight: 800; letter-spacing: .3px; font-style: normal; }
+    .e8.ok { background: #218838; border-color: #218838; color: #fff; box-shadow: 0 0 0 3px rgba(33,136,56,.30), 0 0 10px rgba(52,199,89,.65); }
+    .e8.fail { background: #c82333; border-color: #c82333; color: #fff; box-shadow: 0 0 0 3px rgba(200,35,51,.25); }
+    .e8res { font-size: 11px; color: #d9c7f7; font-weight: normal; white-space: nowrap; }
+    .e8res b { font-weight: 800; }
+    .e8res .g { color: #7be495; } .e8res .r { color: #ffb3ba; }
+
     /* Fila del pleno al 15 */
     tbody tr.pleno td { border-top: 3px double #d4a800; }
     tbody tr.pleno td.partido .num { border-color: #d4a800; color: #856404; background: #fff8e0; font-size: 11px; }
@@ -123,6 +132,7 @@
       body { padding: 8px; } .container { padding: 14px; border-radius: 10px; }
       td.partido { min-width: 176px; max-width: 176px; padding: 6px 6px; } .hora { font-size: 9px; max-width: 42px; } .pt { gap: 5px; } .eq { font-size: 11px; } .eq .vs { display: none; }
       .num { width: 20px; height: 20px; font-size: 10px; border-width: 1.5px; }
+      .e8 { min-width: 24px; height: 20px; font-size: 9px; } .apu { gap: 3px; }
       .signo { width: 30px; height: 30px; font-size: 15px; } .salio { min-width: 28px; height: 28px; font-size: 14px; padding: 0 4px; } .salio.pleno { font-size: 11px; padding: 0 5px; }
       thead th.partido { font-size: 10px; padding-left: 8px; } thead th.jug { min-width: 70px; } .pts b { font-size: 19px; }
     }
@@ -145,6 +155,7 @@
       <span><i class="signo ok">  </i> Acertado</span>
       <span><i class="signo fail">  </i> Fallado</span>
       <span><i class="signo pend">  </i> Sin resultado</span>
+      <span><i class="e8">E8</i> Elige 8 (verde si acierta, rojo si falla)</span>
     </div>
     <p class="consejo">Pulsa el nombre de un jugador para resaltar sus apuestas</p>
 
@@ -181,7 +192,7 @@
       return val.toString().trim();
     }
 
-    function celdaApuesta(apuesta, salio, esPlenoFila) {
+    function celdaApuesta(apuesta, salio, esPlenoFila, esE8) {
       const td = el("td", "col");
       const a = esPlenoFila ? normPleno(apuesta) : norm(apuesta);
       if (esPlenoFila) {
@@ -191,7 +202,13 @@
         return td;
       }
       const est = !salio ? "pend" : (a === salio ? "ok" : "fail");
-      td.appendChild(el("span", "signo " + est, a || "–"));
+      if (!esE8) { td.appendChild(el("span", "signo " + est, a || "–")); return td; }
+      const apu = el("span", "apu");
+      apu.appendChild(el("span", "signo " + est, a || "–"));
+      const chip = el("i", "e8" + (salio ? " " + est : ""), "E8");
+      chip.title = !salio ? "Elige 8: todavía sin resultado" : (est === "ok" ? "Elige 8 acertado ✔" : "Elige 8 fallado ✘");
+      apu.appendChild(chip);
+      td.appendChild(apu);
       return td;
     }
 
@@ -245,15 +262,22 @@
         const jugadores = filas.slice(1)
           .filter(f => f && f[0] !== null && f[0] !== undefined && String(f[0]).trim() !== "")
           .map(f => {
-            const j = { nombre: limpiar(f[0]), ap: [], ok: 0, fail: 0 };
+            const j = { nombre: limpiar(f[0]), ap: [], ok: 0, fail: 0, e8: new Set(), e8ok: 0, e8fail: 0 };
             for (let i = 1; i <= 15; i++) j.ap[i] = limpiar(f[i]);
+            limpiar(f[16]).split(/[\s,;]+/).map(Number).forEach(n => { if (n >= 1 && n <= 14) j.e8.add(n); });
             for (let i = 1; i <= 14; i++) {
               if (!salio[i]) continue;
-              if (norm(j.ap[i]) === salio[i]) j.ok++; else j.fail++;
+              const acierta = norm(j.ap[i]) === salio[i];
+              if (acierta) j.ok++; else j.fail++;
+              if (j.e8.has(i)) { if (acierta) j.e8ok++; else j.e8fail++; }
             }
             return j;
           });
-        jugadores.sort((a, b) => b.ok - a.ok);
+        // Primera columna: el jugador del pleno al 15 (si nadie lo tiene, el de la ⭐); después el resto por aciertos
+        const hayPleno = jugadores.some(j => j.ap[15] !== "");
+        const especial = norm(data.usuarioEspecial);
+        const delPleno = j => hayPleno ? j.ap[15] !== "" : (!!especial && norm(j.nombre) === especial);
+        jugadores.sort((a, b) => (delPleno(b) - delPleno(a)) || (b.ok - a.ok));
         jugadoresVoz = jugadores;
 
         document.getElementById("resumen").textContent = jugadores.length + (jugadores.length === 1 ? " jugador" : " jugadores") + " · 14 partidos + pleno al 15";
@@ -284,6 +308,15 @@
           pts.appendChild(el("small", "", j.ok === 1 ? "acierto" : "aciertos"));
           b.appendChild(pts);
           b.appendChild(el("div", "fal", j.fail + (j.fail === 1 ? " fallo" : " fallos")));
+          if (j.e8.size) {
+            const r8 = el("div", "e8res");
+            r8.appendChild(document.createTextNode("E8 "));
+            const g = el("b", "g", j.e8ok + "✔"); r8.appendChild(g);
+            r8.appendChild(document.createTextNode(" "));
+            r8.appendChild(el("b", "r", j.e8fail + "✘"));
+            r8.title = "Elige 8: " + j.e8ok + " acertados, " + j.e8fail + " fallados, " + (j.e8.size - j.e8ok - j.e8fail) + " pendientes";
+            b.appendChild(r8);
+          }
           b.addEventListener("click", () => {
             seleccionado = (seleccionado === idx) ? -1 : idx;
             boleto.classList.toggle("enfoque", seleccionado !== -1);
@@ -305,7 +338,7 @@
           const tr = el("tr", esPlenoFila ? "pleno" : "");
           tr.appendChild(celdaPartido(i, local, visitante, esPlenoFila ? salio15 : salio[i], esPlenoFila, p && p[4] != null ? String(p[4]).trim() : ""));
           jugadores.forEach((j, idx) => {
-            const td = celdaApuesta(j.ap[i], esPlenoFila ? salio15 : salio[i], esPlenoFila);
+            const td = celdaApuesta(j.ap[i], esPlenoFila ? salio15 : salio[i], esPlenoFila, !esPlenoFila && j.e8.has(i));
             td.setAttribute("data-j", String(idx));
             tr.appendChild(td);
           });

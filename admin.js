@@ -137,6 +137,8 @@
           '<div class="qa-msg" id="qa-res-msg"></div>' +
           '<h3>✏️ Editar apuestas de un jugador</h3>' +
           '<p class="qa-hint">Elige quién echó la quiniela para corregir sus pronósticos y su pleno al 15, o crea un jugador nuevo. Funciona aunque la quiniela esté cerrada.</p>' +
+          '<label class="qa-chk" style="margin:0 0 10px"><input type="checkbox" id="qa-ej-e8-activo" /> ⭐ Esta jornada es «Elige 8» (activa las casillas E8 para marcarlas a mano, aunque falte la X en la columna K)</label>' +
+          '<div class="qa-msg" id="qa-ej-e8-msg" style="margin:0 0 10px"></div>' +
           '<select id="qa-ej-sel"></select>' +
           '<button type="button" class="qa-gold" id="qa-ej-abrir">✏️ Editar jugador</button>' +
           '<div id="qa-ej-editor" style="display:none">' +
@@ -558,6 +560,7 @@
     nombres.forEach(function (n) { op(n, n); });
     op(EJ_NUEVO, "➕ Nuevo jugador");
     sel.value = elegir || "";
+    $("qa-ej-e8-activo").checked = !!(DATA && DATA.elige8);
   }
   function cerrarEditorJugador() {
     $("qa-ej-editor").style.display = "none";
@@ -573,16 +576,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#qa-ej-pl-v .qa-cas"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === EJ.plV); });
     $("qa-ej-pl-res").textContent = (EJ.plL || EJ.plV) ? "Pleno: " + (EJ.plL || "?") + " - " + (EJ.plV || "?") : "";
   }
-  function abrirEditorJugador(nombre) {
-    var fila = nombre ? filaJugador(nombre) : null;
-    EJ.orig = fila ? String(fila[0]).trim() : "";
-    $("qa-ej-nombre").value = EJ.orig;
-    EJ.picks = [];
-    for (var i = 1; i <= 14; i++) EJ.picks.push(fila ? limpiaRes(fila[i]) : "");
-    EJ.e8 = fila ? String(fila[16] == null ? "" : fila[16]).split(/[\s,;]+/).map(Number).filter(function (n) { return n >= 1 && n <= 14; }) : [];
-    var pl = (fila ? limpiaPleno(fila[15]) : "").split("-");
-    EJ.plL = pl[0] || ""; EJ.plV = pl[1] || "";
-
+  function pintarFilasEJ() {
     var partidos = (DATA && DATA.partidos) || [];
     var lista = $("qa-ej-lista");
     lista.innerHTML = "";
@@ -623,6 +617,19 @@
       })(k);
     }
     contarEJ();
+  }
+  function abrirEditorJugador(nombre) {
+    var fila = nombre ? filaJugador(nombre) : null;
+    EJ.orig = fila ? String(fila[0]).trim() : "";
+    $("qa-ej-nombre").value = EJ.orig;
+    EJ.picks = [];
+    for (var i = 1; i <= 14; i++) EJ.picks.push(fila ? limpiaRes(fila[i]) : "");
+    EJ.e8 = fila ? String(fila[16] == null ? "" : fila[16]).split(/[\s,;]+/).map(Number).filter(function (n) { return n >= 1 && n <= 14; }) : [];
+    var pl = (fila ? limpiaPleno(fila[15]) : "").split("-");
+    EJ.plL = pl[0] || ""; EJ.plV = pl[1] || "";
+
+    var partidos = (DATA && DATA.partidos) || [];
+    pintarFilasEJ();
 
     var p15 = partidos[15];
     var caja = $("qa-ej-pleno");
@@ -651,6 +658,21 @@
     $("qa-ej-editor").style.display = "block";
     setMsg("qa-ej-msg", "");
   }
+
+  $("qa-ej-e8-activo").onchange = async function () {
+    var chk = this, activo = chk.checked;
+    chk.disabled = true;
+    setMsg("qa-ej-e8-msg", "Guardando...");
+    try {
+      var r = await post({ action: "guardarElige8", activo: activo });
+      if (r.resultado === "ok") {
+        DATA.elige8 = r.elige8;
+        if ($("qa-ej-editor").style.display !== "none") pintarFilasEJ();   // conserva lo que llevas marcado
+        setMsg("qa-ej-e8-msg", r.elige8 ? "✅ Jornada Elige 8 activada: ya puedes marcar las casillas E8" : "✅ Jornada Elige 8 desactivada", "ok");
+      } else { chk.checked = !activo; setMsg("qa-ej-e8-msg", r.error || "Error", "err"); }
+    } catch (e) { chk.checked = !activo; setMsg("qa-ej-e8-msg", "Error de conexión", "err"); }
+    chk.disabled = false;
+  };
 
   $("qa-ej-abrir").onclick = function () {
     var v = $("qa-ej-sel").value;

@@ -41,7 +41,12 @@ const esPleno = v => /^[0-2M]-[0-2M]$/.test(v);
    La jornada es «Elige 8» si hay una X en la columna K (índice 10) de la hoja Partidos.
    El jugador con la ⭐ debe marcar exactamente 8 de los 14 partidos; se guarda en la columna 17 de su fila ("1,4,5,..."). */
 const E8_TOTAL = 8;
-const elige8Activo = d => d.partidos.slice(1, 16).some(p => norm(p && p[10]) === "X");
+// El interruptor manual del admin (config.elige8 = true/false) manda sobre la columna K; si no hay interruptor, decide la X.
+const elige8Activo = d => {
+  const c = d.config || {};
+  if (typeof c.elige8 === "boolean") return c.elige8;
+  return d.partidos.slice(1, 16).some(p => norm(p && p[10]) === "X");
+};
 function listaE8(v) {
   const arr = Array.isArray(v) ? v : String(v == null ? "" : v).split(/[\s,;]+/);
   return [...new Set(arr.map(x => Math.floor(Number(x))).filter(n => n >= 1 && n <= 14))].sort((a, b) => a - b);
@@ -250,13 +255,18 @@ async function admin(data) {
     }
     case "importar": {
       try {
-        if (data.partidos) { d.partidos = normPartidos(data.partidos); d.config = { ...(d.config || {}), fixFecha: {}, live: null }; }
+        if (data.partidos) { d.partidos = normPartidos(data.partidos); d.config = { ...(d.config || {}), elige8: null }; }   // jornada nueva: el interruptor manual vuelve a «automático» (columna K)
         if (data.vaciar && !data.pronosticos) d.pronosticos = [HEAD_PRON, ...d.pronosticos.slice(1).map(f => [f[0], ...Array(15).fill("")])];
         if (data.pronosticos) d.pronosticos = normPronosticos(data.pronosticos);
         if (data.global) d.global = normGlobal(data.global);
       } catch (e) { return json({ resultado: "error", error: e.message }); }
       await guardar(d);
       return json({ resultado: "ok", partidos: d.partidos.length - 1, jugadores: d.pronosticos.length - 1 });
+    }
+    case "guardarElige8": {
+      d.config = { ...(d.config || {}), elige8: data.activo === true };
+      await guardar(d);
+      return json({ resultado: "ok", elige8: elige8Activo(d) });
     }
     case "guardarJugador": {
       // Edición manual desde el admin: sirve aunque la quiniela esté cerrada. Permite crear, corregir y renombrar.
