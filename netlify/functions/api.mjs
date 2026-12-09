@@ -353,6 +353,21 @@ async function admin(data) {
       await guardar(d);
       return json({ resultado: "ok" });
     }
+    case "guardarEquipos": {
+      // data.equipos: [[local, visitante], ...] con los 15 partidos (índice 0 = partido 1). Solo cambia los nombres.
+      if (d.partidos.length < 16) return json({ resultado: "error", error: "Primero importa los partidos" });
+      const eq = Array.isArray(data.equipos) ? data.equipos : [];
+      for (let i = 0; i < 15; i++) {
+        const r = Array.isArray(eq[i]) ? eq[i] : null;
+        if (!r) continue;
+        const local = str(r[0]).slice(0, 80), visit = str(r[1]).slice(0, 80);
+        if (!local || !visit) return json({ resultado: "error", error: "El partido " + (i + 1) + " tiene un nombre vacío" });
+        d.partidos[i + 1][1] = local;
+        d.partidos[i + 1][2] = visit;
+      }
+      await guardar(d);
+      return json({ resultado: "ok" });
+    }
     default:
       return json({ resultado: "error", error: "Acción desconocida" });
   }

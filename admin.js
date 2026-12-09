@@ -87,7 +87,9 @@
     "#qa-box .qa-hj input.qa-hj-j{text-align:left;padding-left:8px}",
     ".qa-hj-cab{font-size:11px;color:#6b7785;text-transform:uppercase;letter-spacing:.5px;text-align:center}",
     ".qa-histtot{margin-top:8px;text-align:center;font-weight:bold;color:#003366;background:#f8fbff;border:2px solid #b3d7ff;border-radius:10px;padding:10px}",
-    ".qa-hj-temp{margin:16px 0 6px;font-weight:bold;color:#003366;background:#e8f1fb;border-radius:8px;padding:8px 10px}"
+    ".qa-hj-temp{margin:16px 0 6px;font-weight:bold;color:#003366;background:#e8f1fb;border-radius:8px;padding:8px 10px}",
+    ".qa-eqrow{display:grid;grid-template-columns:30px 1fr 1fr;gap:6px;margin-bottom:6px;align-items:center}",
+    "#qa-box .qa-eqrow input[type=text]{padding:8px;font-size:14px}"
   ].join("\n");
   var styleEl = document.createElement("style");
   styleEl.textContent = css;
@@ -142,6 +144,11 @@
           '</div>' +
           '<button type="button" id="qa-guardar">💾 Guardar resultados</button>' +
           '<div class="qa-msg" id="qa-res-msg"></div>' +
+          '<h3>🏷️ Nombres de los equipos</h3>' +
+          '<p class="qa-hint">Edita el nombre de local y visitante de cada partido (por ejemplo, añade « (F)»). No cambia resultados ni apuestas.</p>' +
+          '<div id="qa-eq-lista"></div>' +
+          '<button type="button" id="qa-eq-go">💾 Guardar nombres</button>' +
+          '<div class="qa-msg" id="qa-eq-msg"></div>' +
           '<h3>✏️ Editar apuestas de un jugador</h3>' +
           '<p class="qa-hint">Elige quién echó la quiniela para corregir sus pronósticos y su pleno al 15, o crea un jugador nuevo. Funciona aunque la quiniela esté cerrada.</p>' +
           '<label class="qa-chk" style="margin:0 0 10px"><input type="checkbox" id="qa-ej-e8-activo" /> ⭐ Esta jornada es «Elige 8» (activa las casillas E8 para marcarlas a mano, aunque falte la X en la columna K)</label>' +
@@ -296,7 +303,7 @@
       pintarEstado();
       pintarEspecial();
       pintarPartidos();
-      pintarPremios(); pintarGlobal(); pintarHistorial(); pintarJugadores();
+      pintarPremios(); pintarGlobal(); pintarHistorial(); pintarJugadores(); pintarEquipos();
       $("qa-voz-vis").checked = DATA.vozVisible !== false;
       $("qa-contenido").style.display = "block";
     } catch (e) {
@@ -891,7 +898,7 @@
       var r = await post({ action: "importar", partidos: IMP.partidos, pronosticos: IMP.pronosticos, global: IMP.global, vaciar: $("qa-imp-vaciar").checked });
       if (r.resultado === "ok") {
         DATA = await leerDatos();
-        pintarEstado(); pintarEspecial(); pintarPartidos(); pintarPremios(); pintarGlobal(); pintarHistorial(); pintarJugadores();
+        pintarEstado(); pintarEspecial(); pintarPartidos(); pintarPremios(); pintarGlobal(); pintarHistorial(); pintarJugadores(); pintarEquipos();
         $("qa-imp-file").value = ""; $("qa-imp-text").value = "";
         setMsg("qa-imp-msg", "✅ Importado: " + r.partidos + " partidos y " + r.jugadores + " jugadores. Recuerda pulsar «Abrir quiniela» cuando quieras que se pueda jugar.", "ok");
       } else setMsg("qa-imp-msg", r.error || "Error", "err");
@@ -1050,6 +1057,42 @@
       if (r.resultado === "ok") { DATA.historial = filas; setMsg("qa-hist-msg", "✅ Histórico guardado", "ok"); }
       else setMsg("qa-hist-msg", r.error || "Error", "err");
     } catch (e) { setMsg("qa-hist-msg", "Error de conexión", "err"); }
+    btn.disabled = false;
+  };
+
+  /* ---------- Nombres de los equipos ---------- */
+  function pintarEquipos() {
+    var cont = $("qa-eq-lista");
+    cont.innerHTML = "";
+    var partidos = (DATA && DATA.partidos) || [];
+    for (var i = 1; i <= 15; i++) {
+      var p = partidos[i];
+      if (!p) continue;
+      var fila = document.createElement("div"); fila.className = "qa-eqrow";
+      var num = document.createElement("div"); num.className = "qa-num"; num.textContent = String(i);
+      var l = document.createElement("input"); l.type = "text"; l.value = p[1] || ""; l.setAttribute("data-i", String(i - 1)); l.setAttribute("data-c", "0"); l.placeholder = "Local";
+      var v = document.createElement("input"); v.type = "text"; v.value = p[2] || ""; v.setAttribute("data-i", String(i - 1)); v.setAttribute("data-c", "1"); v.placeholder = "Visitante";
+      fila.appendChild(num); fila.appendChild(l); fila.appendChild(v);
+      cont.appendChild(fila);
+    }
+  }
+  $("qa-eq-go").onclick = async function () {
+    var equipos = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#qa-eq-lista input"), function (inp) {
+      var i = parseInt(inp.getAttribute("data-i"), 10), c = parseInt(inp.getAttribute("data-c"), 10);
+      (equipos[i] = equipos[i] || ["", ""])[c] = inp.value.trim();
+    });
+    var btn = $("qa-eq-go");
+    btn.disabled = true;
+    setMsg("qa-eq-msg", "Guardando...");
+    try {
+      var r = await post({ action: "guardarEquipos", equipos: equipos });
+      if (r.resultado === "ok") {
+        DATA = await leerDatos();
+        pintarPartidos(); pintarJugadores();
+        setMsg("qa-eq-msg", "✅ Nombres guardados", "ok");
+      } else setMsg("qa-eq-msg", r.error || "Error", "err");
+    } catch (e) { setMsg("qa-eq-msg", "Error de conexión", "err"); }
     btn.disabled = false;
   };
 })();
