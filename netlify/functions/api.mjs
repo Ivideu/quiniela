@@ -38,15 +38,10 @@ const norm15 = v => norm(v).replace(/\s/g, "");
 const esPleno = v => /^[0-2M]-[0-2M]$/.test(v);
 
 /* ---------- Elige 8 ----------
-   La jornada es «Elige 8» si hay una X en la columna K (índice 10) de la hoja Partidos.
+   El Elige 8 está SIEMPRE activado, salvo que el admin lo desactive a mano para la jornada (config.e8Off).
    El jugador con la ⭐ debe marcar exactamente 8 de los 14 partidos; se guarda en la columna 17 de su fila ("1,4,5,..."). */
 const E8_TOTAL = 8;
-// El interruptor manual del admin (config.elige8 = true/false) manda sobre la columna K; si no hay interruptor, decide la X.
-const elige8Activo = d => {
-  const c = d.config || {};
-  if (typeof c.elige8 === "boolean") return c.elige8;
-  return d.partidos.slice(1, 16).some(p => norm(p && p[10]) === "X");
-};
+const elige8Activo = d => !((d.config || {}).e8Off === true);
 function listaE8(v) {
   const arr = Array.isArray(v) ? v : String(v == null ? "" : v).split(/[\s,;]+/);
   return [...new Set(arr.map(x => Math.floor(Number(x))).filter(n => n >= 1 && n <= 14))].sort((a, b) => a - b);
@@ -255,7 +250,7 @@ async function admin(data) {
     }
     case "importar": {
       try {
-        if (data.partidos) { d.partidos = normPartidos(data.partidos); d.config = { ...(d.config || {}), elige8: null }; }   // jornada nueva: el interruptor manual vuelve a «automático» (columna K)
+        if (data.partidos) { d.partidos = normPartidos(data.partidos); d.config = { ...(d.config || {}), e8Off: false }; }   // jornada nueva: el Elige 8 vuelve a estar activado
         if (data.vaciar && !data.pronosticos) d.pronosticos = [HEAD_PRON, ...d.pronosticos.slice(1).map(f => [f[0], ...Array(15).fill("")])];
         if (data.pronosticos) d.pronosticos = normPronosticos(data.pronosticos);
         if (data.global) d.global = normGlobal(data.global);
@@ -264,7 +259,7 @@ async function admin(data) {
       return json({ resultado: "ok", partidos: d.partidos.length - 1, jugadores: d.pronosticos.length - 1 });
     }
     case "guardarElige8": {
-      d.config = { ...(d.config || {}), elige8: data.activo === true };
+      d.config = { ...(d.config || {}), e8Off: data.activo !== true };
       await guardar(d);
       return json({ resultado: "ok", elige8: elige8Activo(d) });
     }

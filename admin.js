@@ -88,6 +88,15 @@
     ".qa-hj-cab{font-size:11px;color:#6b7785;text-transform:uppercase;letter-spacing:.5px;text-align:center}",
     ".qa-histtot{margin-top:8px;text-align:center;font-weight:bold;color:#003366;background:#f8fbff;border:2px solid #b3d7ff;border-radius:10px;padding:10px}",
     ".qa-hj-temp{margin:16px 0 6px;font-weight:bold;color:#003366;background:#e8f1fb;border-radius:8px;padding:8px 10px}",
+    ".qa-tab{display:none}.qa-tab.on{display:block;animation:qatab .18s ease}",
+    "@keyframes qatab{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}",
+    "#qa-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 20px}",
+    "#qa-box #qa-tabs button.qa-tabbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:auto;margin:0;padding:9px 2px;min-height:62px;background:#f0f6ff;color:#003366;border:2px solid #b3d7ff;border-radius:12px;font-size:11px;font-weight:700;line-height:1.15;text-align:center;word-break:break-word}",
+    "#qa-box #qa-tabs button.qa-tabbtn .qa-ti{font-size:22px;line-height:1}",
+    "#qa-box #qa-tabs button.qa-tabbtn:hover{background:#dcecff;border-color:#7fb4ea}",
+    "#qa-box #qa-tabs button.qa-tabbtn.on{background:#0056b3;border-color:#0056b3;color:#fff;box-shadow:0 4px 12px rgba(0,86,179,.35)}",
+    "#qa-box #qa-tabs button.qa-tabbtn:focus-visible{outline:3px solid #ffb703;outline-offset:2px}",
+    "@media(max-width:420px){#qa-tabs{gap:6px}#qa-box #qa-tabs button.qa-tabbtn{font-size:10px;padding:8px 1px}}",
     ".qa-eqrow{display:grid;grid-template-columns:30px 1fr 1fr;gap:6px;margin-bottom:6px;align-items:center}",
     "#qa-box .qa-eqrow input[type=text]{padding:8px;font-size:14px}"
   ].join("\n");
@@ -111,6 +120,17 @@
         '<h2>⚙️ Panel admin</h2>' +
         '<div class="qa-msg" id="qa-carga-msg"></div>' +
         '<div id="qa-contenido" style="display:none">' +
+          '<div id="qa-tabs" role="tablist">' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="jornada"><span class="qa-ti">🏁</span><span>Jornada</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="resultados"><span class="qa-ti">🎟️</span><span>Resultados</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="equipos"><span class="qa-ti">🏷️</span><span>Equipos</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="jugadores"><span class="qa-ti">👥</span><span>Jugadores</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="importar"><span class="qa-ti">📥</span><span>Importar</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="clasif"><span class="qa-ti">🏆</span><span>Clasificación</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="dinero"><span class="qa-ti">💶</span><span>Dinero</span></button>' +
+            '<button type="button" class="qa-tabbtn" role="tab" data-tab="ajustes"><span class="qa-ti">⚙️</span><span>Ajustes</span></button>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="jornada">' +
           '<h3>🔓 Abrir / cerrar la quiniela</h3>' +
           '<div class="qa-estado" id="qa-estado">-</div>' +
           '<button type="button" class="qa-verde" id="qa-abrir">🔓 Abrir quiniela</button>' +
@@ -122,14 +142,12 @@
           '<button type="button" class="qa-gold" id="qa-cierre-guardar">💾 Guardar fecha del cronómetro</button>' +
           '<button type="button" class="qa-sec" id="qa-cierre-auto">↩️ Volver al viernes 20:00 automático</button>' +
           '<div class="qa-msg" id="qa-crono-msg"></div>' +
-          '<h3>🔊 Icono de voz en la web</h3>' +
-          '<label class="qa-chk"><input type="checkbox" id="qa-voz-vis" /> Mostrar el icono flotante del altavoz en la página de pronósticos</label>' +
-          '<button type="button" class="qa-sec" id="qa-voz-go">Guardar preferencia de voz</button>' +
-          '<div class="qa-msg" id="qa-voz-msg"></div>' +
           '<h3>⭐ Usuario especial</h3>' +
           '<div class="qa-especial" id="qa-especial">-</div>' +
           '<button type="button" class="qa-gold" id="qa-rotar">🎲 Rotar al azar</button>' +
           '<div class="qa-msg" id="qa-rotar-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="resultados">' +
           '<h3>🎟️ Boleto de resultados</h3>' +
           '<div class="qa-boleto">' +
             '<div class="qa-bol-head"><b>LA QUINIELA</b><span>1 gana local · X empate · 2 gana visitante</span></div>' +
@@ -144,14 +162,18 @@
           '</div>' +
           '<button type="button" id="qa-guardar">💾 Guardar resultados</button>' +
           '<div class="qa-msg" id="qa-res-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="equipos">' +
           '<h3>🏷️ Nombres de los equipos</h3>' +
           '<p class="qa-hint">Edita el nombre de local y visitante de cada partido (por ejemplo, añade « (F)»). No cambia resultados ni apuestas.</p>' +
           '<div id="qa-eq-lista"></div>' +
           '<button type="button" id="qa-eq-go">💾 Guardar nombres</button>' +
           '<div class="qa-msg" id="qa-eq-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="jugadores">' +
           '<h3>✏️ Editar apuestas de un jugador</h3>' +
           '<p class="qa-hint">Elige quién echó la quiniela para corregir sus pronósticos y su pleno al 15, o crea un jugador nuevo. Funciona aunque la quiniela esté cerrada.</p>' +
-          '<label class="qa-chk" style="margin:0 0 10px"><input type="checkbox" id="qa-ej-e8-activo" /> ⭐ Esta jornada es «Elige 8» (activa las casillas E8 para marcarlas a mano, aunque falte la X en la columna K)</label>' +
+          '<label class="qa-chk" style="margin:0 0 10px"><input type="checkbox" id="qa-ej-e8-activo" /> ⭐ «Elige 8» activado (desmárcalo si esta jornada no lo lleva; con cada jornada nueva vuelve a activarse)</label>' +
           '<div class="qa-msg" id="qa-ej-e8-msg" style="margin:0 0 10px"></div>' +
           '<select id="qa-ej-sel"></select>' +
           '<button type="button" class="qa-gold" id="qa-ej-abrir">✏️ Editar jugador</button>' +
@@ -174,8 +196,10 @@
             '<button type="button" class="qa-sec" id="qa-ej-cancelar">Cancelar</button>' +
           '</div>' +
           '<div class="qa-msg" id="qa-ej-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="importar">' +
           '<h3>📥 Importar jornada desde Excel</h3>' +
-          '<p class="qa-hint">Sube tu Excel (hoja «Partidos»; opcionalmente «Pronosticos» y «Global») o pega aquí las celdas A:K de Partidos copiadas de Excel. Pon una <b>X en la columna K</b> si la jornada es «Elige 8».</p>' +
+          '<p class="qa-hint">Sube tu Excel (hoja «Partidos»; opcionalmente «Pronosticos» y «Global») o pega aquí las celdas A:K de Partidos copiadas de Excel.</p>' +
           '<input type="file" id="qa-imp-file" accept=".xlsx,.xls,.csv" />' +
           '<textarea id="qa-imp-text" rows="4" placeholder="…o pega aquí las celdas copiadas de Excel (con o sin la fila de cabecera)"></textarea>' +
           '<label class="qa-chk"><input type="checkbox" id="qa-imp-vaciar" /> Nueva jornada: vaciar las apuestas de los jugadores (se mantienen los nombres)</label>' +
@@ -183,11 +207,15 @@
           '<div id="qa-imp-preview"></div>' +
           '<button type="button" id="qa-imp-go">📥 Importar a la base de datos</button>' +
           '<div class="qa-msg" id="qa-imp-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="clasif">' +
           '<h3>🏆 Victorias totales (clasificación general)</h3>' +
           '<p class="qa-hint">Suma una victoria al ganador de la quiniela con «+» y guarda.</p>' +
           '<div id="qa-glob"></div>' +
           '<button type="button" id="qa-glob-go">Guardar victorias</button>' +
           '<div class="qa-msg" id="qa-glob-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="dinero">' +
           '<h3>📒 Histórico de jornadas</h3>' +
           '<p class="qa-hint">Aciertos y lo cobrado en cada jornada. El total acumulado se calcula solo.</p>' +
           '<div id="qa-hist"></div>' +
@@ -198,6 +226,13 @@
           '<div class="qa-prem" id="qa-premios"></div>' +
           '<button type="button" id="qa-premios-go">Guardar premios</button>' +
           '<div class="qa-msg" id="qa-premios-msg"></div>' +
+          '</div>' +
+          '<div class="qa-tab" data-tab="ajustes">' +
+          '<h3>🔊 Icono de voz en la web</h3>' +
+          '<label class="qa-chk"><input type="checkbox" id="qa-voz-vis" /> Mostrar el icono flotante del altavoz en la página de pronósticos</label>' +
+          '<button type="button" class="qa-sec" id="qa-voz-go">Guardar preferencia de voz</button>' +
+          '<div class="qa-msg" id="qa-voz-msg"></div>' +
+          '</div>' +
         '</div>' +
         '<button type="button" class="qa-sec" id="qa-cerrar">Cerrar</button>' +
       '</div>' +
@@ -291,6 +326,25 @@
   };
 
   /* ---------- Panel ---------- */
+  /* ---------- Fichas del panel ---------- */
+  var TAB_KEY = "qa-tab";
+  function mostrarTab(id) {
+    var existe = Array.prototype.some.call(document.querySelectorAll("#qa-tabs .qa-tabbtn"), function (b) { return b.getAttribute("data-tab") === id; });
+    if (!existe) id = "jornada";
+    Array.prototype.forEach.call(document.querySelectorAll("#qa-tabs .qa-tabbtn"), function (b) {
+      var on = b.getAttribute("data-tab") === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#qa-contenido .qa-tab"), function (t) {
+      t.classList.toggle("on", t.getAttribute("data-tab") === id);
+    });
+    try { sessionStorage.setItem(TAB_KEY, id); } catch (e) {}
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#qa-tabs .qa-tabbtn"), function (b) {
+    b.onclick = function () { mostrarTab(b.getAttribute("data-tab")); overlay.scrollTop = 0; };
+  });
+
   async function mostrarPanel() {
     $("qa-login").style.display = "none";
     $("qa-panel").style.display = "block";
@@ -306,6 +360,9 @@
       pintarPremios(); pintarGlobal(); pintarHistorial(); pintarJugadores(); pintarEquipos();
       $("qa-voz-vis").checked = DATA.vozVisible !== false;
       $("qa-contenido").style.display = "block";
+      var guardada = "jornada";
+      try { guardada = sessionStorage.getItem(TAB_KEY) || "jornada"; } catch (e) {}
+      mostrarTab(guardada);
     } catch (e) {
       setMsg("qa-carga-msg", "No se pudieron cargar los datos", "err");
     }
@@ -717,7 +774,7 @@
       if (r.resultado === "ok") {
         DATA.elige8 = r.elige8;
         if ($("qa-ej-editor").style.display !== "none") pintarFilasEJ();   // conserva lo que llevas marcado
-        setMsg("qa-ej-e8-msg", r.elige8 ? "✅ Jornada Elige 8 activada: ya puedes marcar las casillas E8" : "✅ Jornada Elige 8 desactivada", "ok");
+        setMsg("qa-ej-e8-msg", r.elige8 ? "✅ Elige 8 activado: ya puedes marcar las casillas E8" : "✅ Elige 8 desactivado", "ok");
       } else { chk.checked = !activo; setMsg("qa-ej-e8-msg", r.error || "Error", "err"); }
     } catch (e) { chk.checked = !activo; setMsg("qa-ej-e8-msg", "Error de conexión", "err"); }
     chk.disabled = false;
@@ -869,7 +926,6 @@
   }
   function resumenImp(imp) {
     var t = "15 partidos";
-    if (imp.partidos.some(function (r) { return String(r[10] == null ? "" : r[10]).trim().toUpperCase() === "X"; })) t += " (jornada Elige 8)";
     if (imp.pronosticos) t += " · " + imp.pronosticos.length + " jugadores con sus apuestas";
     if (imp.global) t += " · clasificación global (" + imp.global.length + ")";
     return t;
