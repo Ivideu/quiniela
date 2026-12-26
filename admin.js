@@ -202,7 +202,7 @@
           '<p class="qa-hint">Sube tu Excel (hoja «Partidos»; opcionalmente «Pronosticos» y «Global») o pega aquí las celdas A:K de Partidos copiadas de Excel.</p>' +
           '<input type="file" id="qa-imp-file" accept=".xlsx,.xls,.csv" />' +
           '<textarea id="qa-imp-text" rows="4" placeholder="…o pega aquí las celdas copiadas de Excel (con o sin la fila de cabecera)"></textarea>' +
-          '<label class="qa-chk"><input type="checkbox" id="qa-imp-vaciar" /> Nueva jornada: vaciar las apuestas de los jugadores (se mantienen los nombres)</label>' +
+          '<label class="qa-chk"><input type="checkbox" id="qa-imp-vaciar" checked /> Nueva jornada: vaciar las apuestas de los jugadores (se mantienen los nombres)</label>' +
           '<button type="button" class="qa-sec" id="qa-imp-prev">👁 Previsualizar</button>' +
           '<div id="qa-imp-preview"></div>' +
           '<button type="button" id="qa-imp-go">📥 Importar a la base de datos</button>' +

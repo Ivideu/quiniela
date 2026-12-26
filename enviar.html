@@ -139,6 +139,7 @@
       background: var(--card2); color: var(--text);
       font-size: 16px; font-family: inherit;
     }
+    select option:disabled { color: #999; }
     select:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px rgba(0,119,204,.18); }
 
     /* ---------- Tarjeta de partido ---------- */
@@ -173,7 +174,7 @@
 
     .prob-box { display: flex; gap: 8px; }
     .prob-item {
-      flex: 1; text-align: center; padding: 9px 4px; border-radius: 10px;
+      flex: 1 1 0; white-space: nowrap; text-align: center; padding: 9px 4px; border-radius: 10px;
       color: #fff; font-size: 14px; font-weight: 900; text-shadow: 1px 1px 2px rgba(0,0,0,.35);
       transition: transform .2s;
     }
@@ -467,6 +468,10 @@
       return parseFloat(String(val).replace(',', '.')) || 0;
     }
 
+    // Un jugador ya ha enviado si tiene algún 1/X/2 guardado. Solo el admin puede cambiarlo.
+    const haEnviado = f => f.slice(1, 15).some(v => v === "1" || v === "X" || v === "2");
+    const firmaEnviados = filas => filas.slice(1).map(f => f[0] + ":" + haEnviado(f)).join("|");
+
     // Pinta la lista de nombres (con ⭐ en el usuario especial) y muestra/oculta el pleno al 15
     function pintarNombres() {
       const selN = $("nombre");
@@ -477,10 +482,12 @@
           const opt = document.createElement("option");
           opt.value = f[0];
           opt.textContent = (f[0] === USUARIO_ESPECIAL) ? f[0] + " ⭐" : f[0];
+          if (haEnviado(f)) { opt.disabled = true; opt.textContent += " (ya enviada)"; }
           selN.appendChild(opt);
         }
       });
       selN.value = actual;
+      if (selN.selectedOptions[0] && selN.selectedOptions[0].disabled) selN.value = "";
       $("extra-match").style.display =
         (selN.value && selN.value === USUARIO_ESPECIAL) ? "block" : "none";
       actualizarProgreso();
@@ -605,9 +612,9 @@
             </div>
             <div class="match-body">
               <div class="prob-box">
-                <div class="prob-item prob-1${fav === 0 ? ' fav' : ''}">1: ${esc(formatPct(p[5]))}</div>
-                <div class="prob-item prob-x${fav === 1 ? ' fav' : ''}">X: ${esc(formatPct(p[6]))}</div>
-                <div class="prob-item prob-2${fav === 2 ? ' fav' : ''}">2: ${esc(formatPct(p[7]))}</div>
+                <div class="prob-item prob-1${fav === 0 ? ' fav' : ''}" style="flex-grow:${w[0]}">1: ${esc(formatPct(p[5]))}</div>
+                <div class="prob-item prob-x${fav === 1 ? ' fav' : ''}" style="flex-grow:${w[1]}">X: ${esc(formatPct(p[6]))}</div>
+                <div class="prob-item prob-2${fav === 2 ? ' fav' : ''}" style="flex-grow:${w[2]}">2: ${esc(formatPct(p[7]))}</div>
               </div>
               <div class="stack" aria-hidden="true">
                 <i class="seg s1" style="--w:${w[0]}%"></i>
@@ -752,6 +759,13 @@
           btn.disabled = false;
           btn.innerText = "🚀 Enviar Pronóstico";
           avisoE8(Number(r.marcados) || 0);
+        } else if (r.resultado === "enviada") {
+          btn.disabled = false;
+          btn.innerText = "🚀 Enviar Pronóstico";
+          toast("🔒 Ese jugador ya ha enviado su quiniela. Solo el admin puede cambiarla.");
+          const fila = DATOS.pronosticos.find((f, i) => i > 0 && f[0] === payload.nombre);
+          if (fila) for (let i = 1; i <= 14; i++) fila[i] = r.picks[i - 1];
+          pintarNombres();
         } else if (r.resultado === "cerrado") {
           toast("🔒 La quiniela ya está cerrada.");
           bloquear(true);
@@ -778,6 +792,11 @@
         const cerrada = d.abierta === false;
         if (cerrada && !CERRADA) bloquear(true);
         else if (!cerrada && CERRADA) location.reload();   // se ha abierto: se recargan los partidos nuevos
+        // Otros jugadores han enviado (o el admin ha liberado a alguno): se repinta la lista
+        if (DATOS && d.pronosticos && firmaEnviados(d.pronosticos) !== firmaEnviados(DATOS.pronosticos)) {
+          DATOS.pronosticos = d.pronosticos;
+          pintarNombres();
+        }
       } catch (e) {}
     }, 30000);
 

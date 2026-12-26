@@ -394,6 +394,12 @@ async function guardarPronostico(data) {
   fila.push(e8);
 
   const idx = d.pronosticos.findIndex((f, i) => i > 0 && str(f[0]).toLowerCase() === nombre.toLowerCase());
+  // Una vez enviada, la quiniela solo la puede cambiar el admin (guardarJugador)
+  if (idx > 0) {
+    const picks = d.pronosticos[idx].slice(1, 15).map(norm);
+    if (picks.some(v => v === "1" || v === "X" || v === "2"))
+      return json({ resultado: "enviada", detalle: "Este jugador ya ha enviado su quiniela", picks });
+  }
   if (idx > 0) { fila[0] = d.pronosticos[idx][0]; d.pronosticos[idx] = fila; } else d.pronosticos.push(fila);
   await guardar(d);
   return json({ resultado: "ok" });
